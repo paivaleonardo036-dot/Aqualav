@@ -70,7 +70,7 @@ const fd=d=>d.split('-').reverse().slice(0,2).join('/');
 const uid=()=>Date.now()*1000+Math.floor(Math.random()*1000);
 const dAdd=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')};
 const wd=d=>new Date(d+'T12:00:00').getDay();
-const NAMES={lfx:'custos fixos',lpt:'custos pontuais',len:'entradas',lest:'estoque',lpen:'pendências',lcomp:'compras'};
+const NAMES={lfx:'custos fixos',lpt:'custos pontuais',lest:'estoque',lpen:'pendências',lcomp:'compras'};
 
 /* ===== dados ===== */
 const defS=()=>({prices:[17.9,17.9,17.9,17.9,17.9,17.9,17.9],lfx:[],lpt:[],len:[],lest:[],lpen:[],lcomp:[]});
@@ -96,7 +96,7 @@ function mStats(M){const ds=monthDays(M);let n=0,r=0,full=0,fn=0,best=null;ds.fo
 const prevM=M=>{const y=+M.slice(0,4),m=+M.slice(5);const d=new Date(y,m-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const nextM=M=>{const y=+M.slice(0,4),m=+M.slice(5);const d=new Date(y,m,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const nDays=M=>new Date(+M.slice(0,4),+M.slice(5),0).getDate();
-function finM(M){const s=(a,f)=>a.reduce((t,x)=>t+(+x.v||0),0),e=s(S.len.filter(x=>(x.d||'').startsWith(M))),f=s(S.lfx),p=s(S.lpt.filter(x=>(x.d||'').startsWith(M)));return{e,f,p,r:e-f,l:e-f-p}}
+function finM(M){const s=(a,f)=>a.reduce((t,x)=>t+(+x.v||0),0),e=Math.round(mStats(M).r*100)/100,f=s(S.lfx),p=s(S.lpt.filter(x=>(x.d||'').startsWith(M)));return{e,f,p,r:e-f,l:e-f-p}}
 
 /* ===== gráficos (SVG sem internet) ===== */
 function bars(D,o){o=o||{};const W=340,H=o.h||170,pt=18,pb=22,n=D.length||1,bw=W/n,mx=Math.max(1,...D.map(d=>d.v));
@@ -120,7 +120,7 @@ const due=cur?S.lfx.filter(x=>x.dia&&!(x.pm||[]).includes(M)&&Math.min(x.dia,nd)
 const po=S.lpen.filter(x=>!x.ok).length+S.lcomp.filter(x=>!x.ok).length;
 let h=monthBar()+`<div class="card"><div class="kpi"><div>🧺 Lavagens<b>${st.n}</b></div><div>💵 Faturamento est.<b>${m$(st.r)}</b></div><div>📆 Média por dia<b>${f1(st.avg)}</b></div><div>🏆 Melhor dia<b>${st.best?V[st.best].n+' · '+fd(st.best):'—'}</b></div></div><div style="margin-top:8px">${cmp}</div></div>`;
 h+=`<div class="card"><b>Lavagens por dia</b>${bars(dl)}<small>Barras claras = dia incompleto (fora das médias)</small></div>`;
-h+=`<div class="card"><b>Resultado do mês</b><div class="kpi" style="margin-top:8px"><div>💵 Entradas lançadas<b>${m$(f.e)}</b></div><div>📌 Custos fixos<b>${m$(f.f)}</b></div><div>🎈 Pontuais<b>${m$(f.p)}</b></div><div>${f.l>=0?'🎉':'⚠️'} Sobra<b class="${f.l<0?'dn':''}">${m$(f.l)}</b></div></div></div>`;
+h+=`<div class="card"><b>Resultado do mês</b><div class="kpi" style="margin-top:8px"><div>💵 Entradas (lavagens)<b>${m$(f.e)}</b></div><div>📌 Custos fixos<b>${m$(f.f)}</b></div><div>🎈 Pontuais<b>${m$(f.p)}</b></div><div>${f.l>=0?'🎉':'⚠️'} Sobra<b class="${f.l<0?'dn':''}">${m$(f.l)}</b></div></div></div>`;
 if(low.length)h+=`<div class="warn">⚠️ Estoque para comprar: ${low.map(e=>esc(e.n)).join(', ')}</div>`;
 if(due.length)h+=`<div class="warn">💸 Contas perto de vencer: ${due.map(x=>esc(x.n)).join(', ')}</div>`;
 if(po)h+=`<div class="card"><small>✅ ${po} item(ns) aberto(s) em Pendências/Compras.</small></div>`;
@@ -163,10 +163,10 @@ function A(k,o){S[k].push(Object.assign({id:uid()},o));saveS();render()}
 function ren(k,id){const x=S[k].find(a=>a.id===id);const n=prompt('Novo nome:',x.n);if(n&&n.trim())U(k,id,'n',n.trim())}
 function lfxPay(id,M,ck){const x=S.lfx.find(a=>a.id===id);const a=(x.pm||[]).filter(m=>m!==M);if(ck){a.push(M);toast('💸 Conta paga!')}x.pm=a;saveS();render()}
 function lrow(k,x){return `<div class="row"><span class="t"><b>${esc(x.n)}</b> <button class="x" style="margin:0" onclick="ren('${k}',${x.id})">✏️</button>${x.d?`<br><small>📅 ${fd(x.d)}</small>`:''}</span><input class="num" type="number" value="${x.v}" onchange="U('${k}',${x.id},'v',+this.value)"><button class="x" onclick="D('${k}',${x.id})">🗑</button></div>`}
-function finV(){const M=mo,c=finM(M),est=mStats(M).r,df=M===ym()?today():M+'-01';
+function finV(){const M=mo,c=finM(M),st=mStats(M),df=M===ym()?today():M+'-01';
 const byM=k=>S[k].filter(x=>(x.d||'').startsWith(M)).sort((a,b)=>a.d<b.d?1:-1);
-let h=monthBar()+`<div class="card"><div class="kpi"><div>💵 Entradas lançadas<b>${m$(c.e)}</b></div><div>📌 Custos fixos<b>${m$(c.f)}</b></div><div>${c.r>=0?'🎉':'⚠️'} Entradas − fixos<b class="${c.r<0?'dn':''}">${m$(c.r)}</b></div><div>🎈 Pontuais<b>${m$(c.p)}</b></div><div>🧮 Depois dos pontuais<b class="${c.l<0?'dn':''}">${m$(c.l)}</b></div></div><div class="total">🧺 Faturamento estimado pelas lavagens: <b>${m$(est)}</b><br><small>Entradas lançadas é o dinheiro que realmente caiu. A estimativa vem de lavagens × preço.</small></div></div>`;
-h+=`<h2>💵 Entradas: ${m$(c.e)}</h2><div class="card">${byM('len').map(x=>lrow('len',x)).join('')||'<div class="empty">Nenhuma entrada neste mês.</div>'}<div class="add" style="margin-top:8px"><input id="eN" placeholder="De onde? (ex: repasse semana 1)"><input id="eV" type="number" class="num" placeholder="Valor"><input id="eD" type="date" value="${df}"><button class="btn" onclick="if(g('eV'))A('len',{n:g('eN')||'Entrada',v:+g('eV'),d:g('eD')||'${df}'})">＋ Entrada</button></div></div>`;
+let h=monthBar()+`<div class="card"><div class="kpi"><div>💵 Entradas (lavagens)<b>${m$(c.e)}</b></div><div>📌 Custos fixos<b>${m$(c.f)}</b></div><div>${c.r>=0?'🎉':'⚠️'} Entradas − fixos<b class="${c.r<0?'dn':''}">${m$(c.r)}</b></div><div>🎈 Pontuais<b>${m$(c.p)}</b></div><div>🧮 Depois dos pontuais<b class="${c.l<0?'dn':''}">${m$(c.l)}</b></div></div><div class="total">🧺 Entradas calculadas sozinhas: <b>${st.n} lavagens</b> × preço de cada dia.<br><small>Lance as lavagens na aba Lavagens e as entradas aparecem aqui automático.</small></div></div>`;
+h+=`<h2>💵 Entradas: ${m$(c.e)}</h2><div class="card"><small>${st.n} lavagens neste mês · média de ${m$(st.n?c.e/st.n:0)} por lavagem. Para mudar o valor da lavagem, use ⚙️ Config.</small></div>`;
 const pago=S.lfx.filter(x=>(x.pm||[]).includes(M)).reduce((a,x)=>a+(+x.v||0),0);
 h+=`<h2>📌 Custos fixos: ${m$(c.f)}</h2><div class="card"><small>Valem todo mês. Marque ☑️ quando pagar e ponha o dia do vencimento.</small>${S.lfx.slice().sort((a,b)=>(a.dia||99)-(b.dia||99)).map(x=>{const pg=(x.pm||[]).includes(M);return `<div class="row ${pg?'done':''}"><input type="checkbox" ${pg?'checked':''} onchange="lfxPay(${x.id},'${M}',this.checked)"><span class="t"><b>${esc(x.n)}</b> <button class="x" style="margin:0" onclick="ren('lfx',${x.id})">✏️</button><br>${venc(x,M)}</span><input class="num" type="number" value="${x.v}" onchange="U('lfx',${x.id},'v',+this.value)"><input class="num" style="width:64px" type="number" min="1" max="31" placeholder="dia" value="${x.dia||''}" onchange="U('lfx',${x.id},'dia',+this.value)"><button class="x" onclick="D('lfx',${x.id})">🗑</button></div>`}).join('')||'<div class="empty">Nenhum custo fixo ainda.</div>'}<div class="total">✅ Pago: <b>${m$(pago)}</b> · ⏳ Falta pagar: <b>${m$(c.f-pago)}</b></div><div class="add" style="margin-top:8px"><input id="fN" placeholder="Nome do custo fixo"><input id="fV" type="number" class="num" placeholder="Valor"><input id="fD" type="number" min="1" max="31" style="width:96px" placeholder="Dia venc."><button class="btn" onclick="if(g('fN'))A('lfx',{n:g('fN'),v:+g('fV'),dia:+g('fD')||0,pm:[]})">＋ Fixo</button></div></div>`;
 h+=`<h2>🎈 Custos pontuais: ${m$(c.p)}</h2><div class="card"><small>Gastos só deste mês (conserto, manutenção…)</small>${byM('lpt').map(x=>lrow('lpt',x)).join('')||'<div class="empty">Nenhum custo pontual neste mês.</div>'}<div class="add" style="margin-top:8px"><input id="pN" placeholder="O que foi?"><input id="pV" type="number" class="num" placeholder="Valor"><input id="pD" type="date" value="${df}"><button class="btn" onclick="if(g('pN'))A('lpt',{n:g('pN'),v:+g('pV'),d:g('pD')||'${df}'})">＋ Pontual</button></div></div>`;return h}
